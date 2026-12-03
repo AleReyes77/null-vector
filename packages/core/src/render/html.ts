@@ -100,7 +100,7 @@ details.f .loc{color:var(--muted);font:12px ui-monospace,Consolas,monospace}
 .accepted{opacity:.55}
 .warn{color:var(--medium);font-size:13.5px}
 footer{margin-top:56px;color:var(--faint);font-size:12.5px;border-top:1px solid var(--line);padding-top:18px}
-@media (max-width:760px){.hero{grid-template-columns:1fr 1fr}.headline{grid-column:1/-1}.drivers li{grid-template-columns:44px 1fr}.drivers .db{display:none}ol.next li{grid-template-columns:32px 1fr}ol.next .gain{grid-column:2;text-align:left}}
+@media (max-width:760px){.hero{grid-template-columns:1fr 1fr;padding:22px 20px;gap:20px}.hero>div:last-child{grid-column:1/-1}.gauge{width:116px;height:116px;margin:0 auto}.gauge>div{width:92px;height:92px}.gauge span{font-size:9px;letter-spacing:.04em}.gauge b{font-size:26px}.drivers li{grid-template-columns:44px 1fr}.drivers .db{display:none}ol.next li{grid-template-columns:32px 1fr}ol.next .gain{grid-column:2;text-align:left}}
 @media print{body{background:#fff;color:#111}.card,.nv,ol.next li,.hero,.map-wrap,details.f{background:#fff;border-color:#ccc}}
 `;
 
