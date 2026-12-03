@@ -3,6 +3,12 @@
 All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/) and
 the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- HTML report on narrow screens: the headline and the summary chips use the full width under the two gauges.
+
 ## [0.1.0] - 2026-12-03
 
 ### Added
