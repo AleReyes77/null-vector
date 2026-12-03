@@ -1,0 +1,30 @@
+name: Bug report
+description: Something does not work as documented, a zone is ranked wrong, or a real unknown is missed.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problem? Do not use this form — report it privately: https://github.com/AleReyes77/null-vector/security/advisories/new
+        Do not paste assessments of real systems: they describe what an organization does NOT know about its security.
+        Reduce the problem to a small fictional model.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you ran, what you expected and what the report said instead.
+    validations:
+      required: true
+  - type: textarea
+    id: model
+    attributes:
+      label: Minimal model
+      description: The smallest fictional YAML model that shows the problem.
+      render: yaml
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `null-vector --version` and `node --version`.
+    validations:
+      required: true

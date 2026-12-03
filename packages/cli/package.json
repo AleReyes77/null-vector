@@ -1,0 +1,24 @@
+{
+  "name": "@null-vector/cli",
+  "version": "0.1.0",
+  "description": "null-vector command line: analyze a security assessment model, draw its knowledge map, audit its conclusions and choose what to verify next.",
+  "license": "AGPL-3.0-or-later",
+  "author": "Alejandro Reyes",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "bin": { "null-vector": "./dist/main.js" },
+  "dependencies": { "@null-vector/core": "0.1.0" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AleReyes77/null-vector.git",
+    "directory": "packages/cli"
+  }
+}

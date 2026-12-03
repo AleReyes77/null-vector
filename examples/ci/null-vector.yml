@@ -1,0 +1,43 @@
+# Example GitHub Actions workflow: keep the security assessment model next to the code and let the pipeline
+# tell you when a conclusion stops being backed by evidence, or a critical unknown appears.
+# Copy it to .github/workflows/null-vector.yml in your repository and adjust the model path.
+name: Security uncertainty
+
+on:
+  pull_request:
+    paths: ['security/assessment.yaml']
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'   # evidence goes stale: re-check every Monday
+
+permissions:
+  contents: read
+  security-events: write   # upload SARIF to code scanning
+
+jobs:
+  null-vector:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install NULL VECTOR
+        run: |
+          git clone --depth 1 https://github.com/AleReyes77/null-vector.git /tmp/null-vector
+          cd /tmp/null-vector && npm ci && npm run build
+      - name: Conclusions must be backed by evidence
+        run: node /tmp/null-vector/packages/cli/dist/main.js audit security/assessment.yaml
+      - name: No critical null vector
+        run: node /tmp/null-vector/packages/cli/dist/main.js analyze security/assessment.yaml --fail-on critical --as-of "$(date -u +%F)"
+      - name: SARIF for code scanning
+        if: always()
+        run: node /tmp/null-vector/packages/cli/dist/main.js analyze security/assessment.yaml --format sarif --out null-vector.sarif --as-of "$(date -u +%F)"
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: null-vector.sarif
+          category: null-vector

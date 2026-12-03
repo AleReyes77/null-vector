@@ -1,0 +1,165 @@
+# Ejemplo de NULL VECTOR en español: el expediente clínico digital de una red de clínicas (ficticia).
+# Hay evidencia contradictoria, evidencia vencida, un control que falla, un activo silencioso y una
+# incertidumbre aceptada a propósito.
+#
+#   null-vector analyze examples/clinica.yaml --lang es
+
+system:
+  name: Expediente clínico digital
+  description: Portal de pacientes, expediente electrónico e integración con un laboratorio externo.
+assessed: 2026-11-25
+
+policy:
+  maxAge: { verified: 365, observed: 180, inferred: 365 }
+  testMaxAge: 180
+  minRetention: 90
+
+assets:
+  - id: portal-pacientes
+    name: Portal de pacientes
+    kind: servicio
+    owner: equipo-digital
+    exposure: publico
+    criticality: alta
+    data: [salud, personal]
+    dependsOn:
+      - { id: sso, critical: true }
+      - { id: expediente, critical: true }
+      - servidor-imagenes                       # nadie lo inventarió
+    dependencyMap: parcial
+    aspects:
+      configuración: { state: verificada, source: revision-config-oct, date: 2026-10-14 }
+      autenticación: { state: verificada, source: pentest-2026, date: 2026-08-20 }
+      autorización:
+        - { state: verificada, result: pasa, source: pentest-2026, date: 2026-08-20 }
+        - { state: observada, result: falla, source: incidente-INC-2291, date: 2026-11-03, note: un paciente vio citas de otro paciente }
+      cifrado: { state: verificada, source: escaneo-tls, date: 2026-11-02 }
+      registros: { state: observada, coverage: 40%, note: no se registran las descargas de resultados }
+      recuperación: { state: inferida, source: documento-continuidad, note: el plan existe pero nunca se ensayó }
+
+  - id: expediente
+    name: Expediente electrónico
+    kind: base de datos
+    owner: equipo-datos
+    exposure: interno
+    criticality: critica
+    data: [salud]
+    dependencyMap: completo
+    alerts: 0                                   # "nunca ha dado una alerta"
+    aspects:
+      configuración: verificada
+      cifrado: { state: verificada, source: auditoria-cifrado, date: 2025-06-01 }   # vencida
+      autorización: { state: verificada, result: falla, source: revision-accesos-q3, date: 2026-09-30, note: el personal técnico puede ver todos los expedientes }
+      registros: { state: observada, source: bitacora-bd }
+      parches: { state: verificada, source: reporte-parches-nov, date: 2026-11-15 }
+
+  - id: sso
+    name: Inicio de sesión único
+    kind: identidad
+    owner: seguridad-ti
+    exposure: publico
+    criticality: critica
+    dependencyMap: completo
+    aspects:
+      configuración: { state: verificada, source: revision-idp, date: 2026-09-12 }
+      registros: { state: observada, source: siem }
+      autorización: { state: verificada, source: revision-roles, date: 2026-09-12 }
+
+  - id: laboratorio-externo
+    name: Laboratorio externo
+    kind: externo
+    owner: direccion-medica
+    exposure: socios
+    criticality: alta
+    data: [salud]
+    aspects:
+      proveedor: { state: desconocida, note: el contrato no exige informes de seguridad }
+      cifrado: { state: observada, source: escaneo-tls }
+
+  - id: pipeline-despliegue
+    name: Pipeline de despliegue
+    kind: pipeline
+    exposure: interno
+    criticality: alta
+    dependsOn:
+      - { id: laboratorio-externo, known: parcial }   # ¿el pipeline publica en el portal del laboratorio?
+    aspects:
+      secretos: { state: desconocida, note: hay credenciales en variables de entorno compartidas }
+      dependencias: { state: inferida, source: lockfiles }
+      autorización: { state: verificada, source: revision-permisos-repo, date: 2026-10-01 }
+
+  - id: equipos-recepcion
+    name: Equipos de recepción
+    kind: equipo
+    owner: soporte-ti
+    exposure: interno
+    aspects:
+      parches: { state: observada, coverage: 60%, source: inventario-wsus }
+      cifrado: verificada
+
+telemetry:
+  - id: siem
+    name: SIEM central
+    covers: [portal-pacientes, sso]
+    aspects: [autenticación]
+    retention: 30
+
+detections:
+  - id: acceso-masivo-expedientes
+    name: Acceso masivo a expedientes
+    source: siem
+    covers: [expediente]
+    aspect: autorización
+    tested: nunca
+  - id: inicio-sesion-anomalo
+    name: Inicio de sesión anómalo
+    source: siem
+    covers: [sso, portal-pacientes]
+    aspect: autenticación
+    tested: 2026-10-20
+    routesTo: guardia-seguridad
+
+controls:
+  - id: mfa-personal
+    name: MFA para el personal clínico
+    protects: [sso]
+    aspect: autenticación
+    tested: 2026-05-10
+    result: pasa
+  - id: respaldo-expediente
+    name: Respaldo diario del expediente
+    protects: [expediente]
+    aspect: recuperación
+    tested: 2026-10-01
+    result: falla
+
+behaviors:
+  - id: medico-solo-sus-pacientes
+    name: Un médico solo ve a sus pacientes
+    asset: portal-pacientes
+    aspect: autorización
+    tests: []
+  - id: bloqueo-tras-intentos
+    name: La cuenta se bloquea tras 5 intentos fallidos
+    asset: portal-pacientes
+    aspect: autenticación
+    tests: [e2e-bloqueo]
+    lastRun: 2026-11-01
+
+conclusions:
+  - id: expediente-cumple
+    claim: El expediente cumple la normativa de protección de datos de salud
+    about: expediente
+    level: cumplimiento
+    aspects: [cifrado, autorización, registros]
+    source: Informe de auditoría interna 2026
+  - id: portal-aceptable
+    claim: El portal de pacientes tiene un riesgo aceptable
+    about: portal-pacientes
+    level: aceptable
+
+accepted:
+  - target: equipos-recepcion/parches
+    reason: Se reemplazan en enero; mientras tanto están aislados en su propia VLAN
+    by: dirección de TI
+    until: 2027-02-01

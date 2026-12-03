@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Node ${{ matrix.node }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm test
+      - name: Secret scan (working tree)
+        run: npm run scan:secrets
+      - name: Open-core boundary
+        run: npm run scan:open-core
+      - name: Smoke test
+        shell: bash
+        run: |
+          node packages/cli/dist/main.js analyze examples/payments.yaml --limit 3
+          node packages/cli/dist/main.js analyze examples/clinica.yaml --lang es --format md --limit 3
+          node packages/cli/dist/main.js map examples/clinica.yaml --lang es
+          node packages/cli/dist/main.js next examples/payments.yaml --limit 3
+          node packages/cli/dist/main.js compare examples/payments.yaml examples/payments-verified.yaml
+          node packages/cli/dist/main.js analyze examples/payments.yaml --out null-vector-report.html
+          node packages/cli/dist/main.js audit examples/payments-verified.yaml
+
+  # The project checks its own verified example with the CI recipe it recommends (examples/ci/null-vector.yml).
+  assurance-gate:
+    name: Assurance gate (SARIF)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm run build
+      - name: Every conclusion of the verified example is backed
+        run: node packages/cli/dist/main.js audit examples/payments-verified.yaml
+      - name: No high null vector in the verified example
+        run: node packages/cli/dist/main.js analyze examples/payments-verified.yaml --fail-on high --format sarif --out null-vector.sarif

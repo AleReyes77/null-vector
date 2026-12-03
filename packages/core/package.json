@@ -1,0 +1,24 @@
+{
+  "name": "@null-vector/core",
+  "version": "0.1.0",
+  "description": "NULL VECTOR engine: builds a map of security knowledge and uncertainty, audits conclusions against their evidence and ranks the zones where uncertainty matters most. Zero dependencies, runs in Node and the browser.",
+  "license": "AGPL-3.0-or-later",
+  "author": "Alejandro Reyes",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "sideEffects": false,
+  "dependencies": {},
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AleReyes77/null-vector.git",
+    "directory": "packages/core"
+  }
+}

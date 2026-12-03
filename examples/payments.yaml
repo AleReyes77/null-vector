@@ -1,0 +1,141 @@
+# NULL VECTOR example: a payments platform whose checkout API has a favorable security rating.
+# The question is not "is it vulnerable?" but "does the evidence actually support calling it low risk?"
+#
+#   null-vector analyze examples/payments.yaml
+#   null-vector audit examples/payments.yaml
+#   null-vector next examples/payments.yaml
+
+system:
+  name: Payments platform
+  description: Card payments for online merchants.
+assessed: 2026-11-20
+
+assets:
+  - id: checkout-api
+    name: Checkout API
+    kind: service
+    owner: payments-team
+    exposure: internet
+    criticality: critical
+    data: [card, personal]
+    dependsOn:
+      - { id: card-vault, critical: true }
+      - { id: fraud-scoring, critical: true }
+      - { id: legacy-ledger, known: partial }     # nobody is sure this call still happens
+    dependencyMap: partial                        # "dependencies: incomplete"
+    telemetry: [app-logs, waf]
+    aspects:
+      configuration: { state: verified, source: config-review-q4, date: 2026-10-02 }
+      authentication: { state: verified, source: pentest-2026, date: 2026-09-15 }
+      authorization:
+        state: verified
+        coverage: 6/10
+        source: pentest-2026
+        date: 2026-09-15
+        note: 6 of 10 roles were tested
+      secrets: { state: verified, source: vault-audit, date: 2026-08-30 }
+      encryption: { state: verified, source: tls-scan, date: 2026-11-01 }
+      dependencies: { state: observed, coverage: 50%, source: sbom-main-only, note: the SBOM covers the main service only }
+      network: { state: verified, source: external-scan, date: 2026-11-12 }
+      patching: { state: verified, source: patch-report-nov, date: 2026-11-10 }
+      logging: { state: observed, coverage: 50%, source: log-review, note: admin actions and refunds are not logged }
+      recovery: { state: not-evaluated, note: no restore has ever been attempted }
+
+  - id: card-vault
+    name: Card vault
+    kind: datastore
+    owner: payments-team
+    exposure: internal
+    criticality: critical
+    data: [card]
+    dependencyMap: complete
+    alerts: 0
+    aspects:
+      configuration: verified
+      authentication: verified
+      authorization: { state: observed, source: access-review-q3, date: 2026-07-01 }
+      encryption: { state: verified, source: kms-review, date: 2026-10-20 }
+      secrets: verified
+      patching: { state: verified, source: patch-report-nov, date: 2026-11-10 }
+      network: { state: verified, source: segmentation-test, date: 2026-09-01 }
+      logging: { state: observed, source: db-audit-log }
+
+  - id: fraud-scoring
+    name: Fraud scoring
+    kind: external
+    owner: risk-team
+    exposure: internet
+    criticality: high
+    data: [personal]
+    aspects:
+      vendor: { state: unknown, note: no SOC 2 report was ever requested }
+      authentication: { state: observed, source: integration-config, note: static API key }
+      encryption: { state: observed, source: tls-scan }
+      # recovery: what happens to checkout when this provider is down? Nobody wrote it down.
+
+telemetry:
+  - id: app-logs
+    name: Application logs
+    covers: [checkout-api]
+    aspects: [authentication, configuration]
+    retention: 30
+  - id: waf
+    name: Web application firewall
+    covers: [checkout-api]
+    aspects: [network]
+    retention: 90
+
+detections:
+  - id: credential-stuffing
+    name: Credential stuffing
+    source: app-logs
+    covers: [checkout-api]
+    aspect: authentication
+    tested: 2026-10-05
+    routesTo: soc
+  - id: refund-abuse
+    name: Refund abuse
+    source: app-logs
+    covers: [checkout-api]
+    aspect: authorization
+    tested: never
+    routesTo: soc
+  - id: vault-exfiltration
+    name: Bulk reads from the card vault
+    source: vault-audit-stream
+    covers: [card-vault]
+    tested: never
+
+controls:
+  - id: mfa-admins
+    name: MFA for administrators
+    protects: [checkout-api]
+    aspect: authentication
+    tested: 2026-09-15
+    result: pass
+  - id: nightly-backup
+    name: Nightly backup of the card vault
+    protects: [card-vault]
+    aspect: recovery
+    tested: never
+
+behaviors:
+  - id: viewer-cannot-refund
+    name: A viewer cannot issue refunds
+    asset: checkout-api
+    aspect: authorization
+    tests: [e2e-authz-viewer-refund]
+    lastRun: 2026-11-18
+  - id: merchant-isolation
+    name: A merchant cannot read another merchant's payments
+    asset: checkout-api
+    aspect: authorization
+    tests: []
+
+conclusions:
+  - id: checkout-low-risk
+    claim: Checkout API is low risk
+    about: checkout-api
+    level: low-risk
+    rating: A
+    source: External security scorecard, Q4

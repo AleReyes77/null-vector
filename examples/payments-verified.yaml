@@ -1,0 +1,141 @@
+# The same payments platform after one month of verification work.
+# Compare both assessments:  null-vector compare examples/payments.yaml examples/payments-verified.yaml
+
+system:
+  name: Payments platform
+  description: Card payments for online merchants.
+assessed: 2026-12-20
+
+assets:
+  - id: checkout-api
+    name: Checkout API
+    kind: service
+    owner: payments-team
+    exposure: internet
+    criticality: critical
+    data: [card, personal]
+    dependsOn:
+      - { id: card-vault, critical: true }
+      - { id: fraud-scoring, critical: true }
+      # legacy-ledger: traffic analysis confirmed the call was removed in 2025; the reference is gone.
+    dependencyMap: complete
+    telemetry: [app-logs, waf]
+    aspects:
+      configuration: { state: verified, source: config-review-q4, date: 2026-10-02 }
+      authentication: { state: verified, source: pentest-2026, date: 2026-09-15 }
+      authorization: { state: verified, coverage: 10/10, source: authz-matrix-test, date: 2026-12-10, note: every role against every sensitive action }
+      secrets: { state: verified, source: vault-audit, date: 2026-08-30 }
+      encryption: { state: verified, source: tls-scan, date: 2026-11-01 }
+      dependencies: { state: verified, source: sbom-full, date: 2026-12-01 }
+      network: { state: verified, source: external-scan, date: 2026-11-12 }
+      patching: { state: verified, source: patch-report-dec, date: 2026-12-10 }
+      logging: { state: verified, coverage: 90%, source: log-review-dec, date: 2026-12-08, note: refunds and admin actions are now logged }
+      recovery: { state: verified, source: restore-drill-dec, date: 2026-12-05, note: restored in 47 minutes (objective 2 hours) }
+
+  - id: card-vault
+    name: Card vault
+    kind: datastore
+    owner: payments-team
+    exposure: internal
+    criticality: critical
+    data: [card]
+    dependencyMap: complete
+    alerts: 0
+    aspects:
+      configuration: verified
+      authentication: verified
+      authorization: { state: verified, source: access-review-q4, date: 2026-12-02 }
+      encryption: { state: verified, source: kms-review, date: 2026-10-20 }
+      secrets: verified
+      patching: { state: verified, source: patch-report-dec, date: 2026-12-10 }
+      network: { state: verified, source: segmentation-test, date: 2026-09-01 }
+      logging: { state: verified, source: db-audit-log, date: 2026-12-08 }
+
+  - id: fraud-scoring
+    name: Fraud scoring
+    kind: external
+    owner: risk-team
+    exposure: internet
+    criticality: high
+    data: [personal]
+    aspects:
+      vendor: { state: verified, source: soc2-type2-2026, date: 2026-10-31 }
+      authentication: { state: verified, source: key-rotation-review, date: 2026-12-03 }
+      encryption: { state: verified, source: tls-scan, date: 2026-11-01 }
+      logging: { state: observed, source: provider-audit-api }
+      recovery: { state: verified, source: fallback-drill, date: 2026-12-05, note: checkout falls back to rules-only scoring }
+
+telemetry:
+  - id: app-logs
+    name: Application logs
+    covers: [checkout-api]
+    aspects: [authentication, authorization, configuration, secrets]
+    retention: 365
+  - id: waf
+    name: Web application firewall
+    covers: [checkout-api]
+    aspects: [network]
+    retention: 365
+  - id: vault-audit-stream
+    name: Card vault audit stream
+    covers: [card-vault]
+    aspects: [authentication, authorization, configuration]
+    retention: 365
+
+detections:
+  - id: credential-stuffing
+    name: Credential stuffing
+    source: app-logs
+    covers: [checkout-api]
+    aspect: authentication
+    tested: 2026-12-04
+    routesTo: soc
+  - id: refund-abuse
+    name: Refund abuse
+    source: app-logs
+    covers: [checkout-api]
+    aspect: authorization
+    tested: 2026-12-04
+    routesTo: soc
+  - id: vault-exfiltration
+    name: Bulk reads from the card vault
+    source: vault-audit-stream
+    covers: [card-vault]
+    tested: 2026-12-04
+    routesTo: soc
+
+controls:
+  - id: mfa-admins
+    name: MFA for administrators
+    protects: [checkout-api]
+    aspect: authentication
+    tested: 2026-09-15
+    result: pass
+  - id: nightly-backup
+    name: Nightly backup of the card vault
+    protects: [card-vault]
+    aspect: recovery
+    tested: 2026-12-05
+    result: pass
+
+behaviors:
+  - id: viewer-cannot-refund
+    name: A viewer cannot issue refunds
+    asset: checkout-api
+    aspect: authorization
+    tests: [e2e-authz-viewer-refund]
+    lastRun: 2026-12-18
+  - id: merchant-isolation
+    name: A merchant cannot read another merchant's payments
+    asset: checkout-api
+    aspect: authorization
+    tests: [e2e-merchant-isolation]
+    lastRun: 2026-12-18
+
+conclusions:
+  - id: checkout-low-risk
+    claim: Checkout API is low risk
+    about: checkout-api
+    level: low-risk
+    rating: A
+    source: External security scorecard, Q4

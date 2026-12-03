@@ -1,0 +1,44 @@
+{
+  "name": "null-vector",
+  "version": "0.1.0",
+  "private": true,
+  "description": "NULL VECTOR — maps what a security assessment actually knows, and ranks the zones where not knowing can hurt the most.",
+  "license": "AGPL-3.0-or-later",
+  "author": "Alejandro Reyes",
+  "homepage": "https://github.com/AleReyes77/null-vector#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AleReyes77/null-vector.git"
+  },
+  "bugs": {
+    "url": "https://github.com/AleReyes77/null-vector/issues"
+  },
+  "type": "module",
+  "workspaces": [
+    "packages/core",
+    "packages/cli"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc -b packages/cli",
+    "clean": "node scripts/clean.mjs",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "node --test --disable-warning=ExperimentalWarning \"packages/*/test/*.test.ts\"",
+    "check": "npm run build && npm run typecheck && npm test && npm run scan:secrets && npm run scan:open-core",
+    "demo": "node packages/cli/dist/main.js analyze examples/payments.yaml",
+    "demo:es": "node packages/cli/dist/main.js analyze examples/clinica.yaml --lang es",
+    "demo:html": "node packages/cli/dist/main.js analyze examples/payments.yaml --format html --out null-vector-report.html",
+    "demo:audit": "node packages/cli/dist/main.js audit examples/payments.yaml",
+    "demo:next": "node packages/cli/dist/main.js next examples/payments.yaml",
+    "demo:compare": "node packages/cli/dist/main.js compare examples/payments.yaml examples/payments-verified.yaml",
+    "scan:secrets": "node scripts/scan-secrets.mjs",
+    "scan:open-core": "node scripts/check-open-core.mjs",
+    "evidence": "node scripts/make-evidence.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2"
+  }
+}
